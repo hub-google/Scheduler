@@ -1,0 +1,7 @@
+.clasprc.json
+.clasp.json
+.env
+.env.*
+credentials*.json
+client_secret*.json
+__pycache__/

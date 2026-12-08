@@ -1,0 +1,50 @@
+name: 更新 Google Apps Script
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'gas/**'
+      - 'scripts/deploy_gas.py'
+      - '.github/workflows/deploy-gas.yml'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: '寫入 GAS（取消勾選則只檢查差異）'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: gas-scheduler-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    name: 檢查與同步排程器
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 取得原始碼
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: 程式語法檢查
+        run: |
+          node --check < gas/Code.gs
+          python3 -m py_compile scripts/deploy_gas.py
+      - name: 更新或檢查 GAS
+        if: github.ref == 'refs/heads/main' && (vars.GAS_DEPLOY_ENABLED == 'true' || github.event_name == 'workflow_dispatch')
+        env:
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          GAS_CLIENT_ID: ${{ secrets.GAS_CLIENT_ID }}
+          GAS_CLIENT_SECRET: ${{ secrets.GAS_CLIENT_SECRET }}
+          GAS_REFRESH_TOKEN: ${{ secrets.GAS_REFRESH_TOKEN }}
+          APPLY: ${{ github.event_name == 'push' || inputs.apply == true }}
+        run: |
+          if [ "$APPLY" = "true" ]; then
+            python3 scripts/deploy_gas.py --apply
+          else
+            python3 scripts/deploy_gas.py
+          fi
+      - name: 說明尚未啟用自動部署
+        if: github.event_name == 'push' && vars.GAS_DEPLOY_ENABLED != 'true'
+        run: echo '目前只完成語法檢查；設定 Google OAuth Secrets 並啟用 GAS_DEPLOY_ENABLED 後才會更新 GAS。'
