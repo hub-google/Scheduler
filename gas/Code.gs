@@ -1,5 +1,6 @@
 /**
  * 中央排程器（Google Apps Script）
+ * 維護方式：原始碼由 hub-google/Scheduler 管理，GitHub Actions 同步至此專案。
  * 以 GitHub REST API workflow_dispatch 取代 GitHub Actions 原生 CRON 排程。
  *
  * 時區：Asia/Taipei
