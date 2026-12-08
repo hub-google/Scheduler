@@ -17,31 +17,19 @@ GAS 每天只有兩個定時觸發器，無全天輪詢。原有執行鎖、防�
 - `scripts/deploy_gas.py`：透過 Apps Script API 同步至原有專案，先讀取完整線上檔案、唯一辨識排程器、保留其他程式及 manifest，更新後再回讀驗證。
 - `.github/workflows/deploy-gas.yml`：main 有關變更時檢查及部署；首次需啟用授權。
 
-## 首次授權（沿用既有 clasp / gh）
+## 首次授權（沿用既有 clasp / gh，只需一個 Secret）
 
-Scheduler 保持 public。憑證僅存 GitHub Actions Secrets，不得提交到 Git、貼進聊天或印入日誌。請限制 main 的寫入權限。
+Scheduler 保持 public。憑證只存 GitHub Actions Secrets，不得提交到 Git、貼進聊天或印入日誌。請限制 main 的寫入權限。
 
-若 Windows 電腦已登入 clasp 與 GitHub CLI，可直接執行以下 PowerShell（請先確認登入帳號為 GAS 所有者以及有 Scheduler 管理權的 GitHub 帳號）：
+在已登入 clasp 和 gh 的 Windows 電腦執行：
 
 ```powershell
 Get-Content -Raw "$HOME/.clasprc.json" | gh secret set GAS_CLASPRC_JSON -R hub-google/Scheduler
-if ($LASTEXITCODE -ne 0) { throw "設定 Google 授權失敗" }
-'16oe3TdHYRk8X22kDD-k8WdVPSGcmISdHGIjV_iPIgstjpqiDDU8cowwJ' | gh secret set GAS_SCRIPT_ID -R hub-google/Scheduler
-if ($LASTEXITCODE -ne 0) { throw "設定 Script ID 失敗" }
-gh secret list -R hub-google/Scheduler
-gh workflow run deploy-gas.yml -R hub-google/Scheduler --ref main -f apply=false
 ```
 
-若尚未登入，先執行 `clasp login`、`gh auth login`，並開啟 [Google Apps Script API](https://script.google.com/home/usersettings)。不需要新建 OAuth Client。使用現有授權前請確認其帳號與 scope 適合本專案。
+請確認 clasp 登入帳號可編輯原中央排程器，且 gh 帳號有 Scheduler 的 Secrets 管理權。若尚未登入才需執行 `clasp login`、`gh auth login`，並確認 [Google Apps Script API](https://script.google.com/home/usersettings) 已啟用。
 
-在 [Actions](https://github.com/hub-google/Scheduler/actions) 確認上述唯讀檢查成功，並檢視是否有程式差異後，再啟用自動部署：
-
-```powershell
-gh variable set GAS_DEPLOY_ENABLED --body true -R hub-google/Scheduler
-gh workflow run deploy-gas.yml -R hub-google/Scheduler --ref main -f apply=true
-```
-
-首次正式同步成功後，只需要更新 main。若 Google 授權過期或撤銷，重新登入 clasp 並更新 Secret 即可。
+Script ID 已設定在 workflow（為專案識別碼，不是授權密鑰）。不需另外設定 Secret 或啟用變數。設定 Secret 本身不會觸發 workflow；之後 main 的相關程式碼變更會自動同步。也可在 [Actions](https://github.com/hub-google/Scheduler/actions) 手動執行唯讀檢查，確認權限與版本，再勾選寫入進行同步。授權過期或撤銷時更新同一個 Secret 即可。
 
 ## 日常維護
 
