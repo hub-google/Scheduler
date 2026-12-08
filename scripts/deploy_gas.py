@@ -23,16 +23,25 @@ def request_json(url, *, method="GET", data=None, headers=None):
         raise RuntimeError(f"Google API connection error ({method}): {type(error).__name__}") from None
 
 def get_access_token():
-    names = ("GAS_CLIENT_ID", "GAS_CLIENT_SECRET", "GAS_REFRESH_TOKEN")
-    missing = [name for name in names if not os.environ.get(name, "").strip()]
-    if missing:
-        raise RuntimeError("缺少 GitHub Secrets：" + ", ".join(missing))
-    data = urlencode({
-        "grant_type": "refresh_token",
-        "client_id": os.environ["GAS_CLIENT_ID"].strip(),
-        "client_secret": os.environ["GAS_CLIENT_SECRET"].strip(),
-        "refresh_token": os.environ["GAS_REFRESH_TOKEN"].strip(),
-    }).encode()
+    raw = os.environ.get("GAS_CLASPRC_JSON", "").strip()
+    if raw:
+        try:
+            config = json.loads(raw)
+            info = config.get("tokens", {}).get("default") or {}
+            if not info and isinstance(config.get("token"), dict):
+                settings = config.get("oauth2ClientSettings") or {}
+                info = dict(config["token"], client_id=settings.get("clientId"),
+                            client_secret=settings.get("clientSecret"))
+            credentials = {name: info.get(name) for name in
+                           ("client_id", "client_secret", "refresh_token")}
+        except (ValueError, TypeError, AttributeError):
+            raise RuntimeError("GAS_CLASPRC_JSON 格式無效") from None
+    else:
+        credentials = {name: os.environ.get("GAS_" + name.upper(), "").strip()
+                       for name in ("client_id", "client_secret", "refresh_token")}
+    if not all(isinstance(value, str) and value.strip() for value in credentials.values()):
+        raise RuntimeError("缺少有效的 clasp 授權資料；請設定 GAS_CLASPRC_JSON")
+    data = urlencode(dict(credentials, grant_type="refresh_token")).encode()
     token = request_json("https://oauth2.googleapis.com/token", method="POST",
                          data=data, headers={"Content-Type": "application/x-www-form-urlencoded"})
     if not token.get("access_token"):

@@ -34,6 +34,7 @@ jobs:
       - name: 更新或檢查 GAS
         if: github.ref == 'refs/heads/main' && (vars.GAS_DEPLOY_ENABLED == 'true' || github.event_name == 'workflow_dispatch')
         env:
+          GAS_CLASPRC_JSON: ${{ secrets.GAS_CLASPRC_JSON }}
           GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
           GAS_CLIENT_ID: ${{ secrets.GAS_CLIENT_ID }}
           GAS_CLIENT_SECRET: ${{ secrets.GAS_CLIENT_SECRET }}

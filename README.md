@@ -17,25 +17,31 @@ GAS 每天只有兩個定時觸發器，無全天輪詢。原有執行鎖、防�
 - `scripts/deploy_gas.py`：透過 Apps Script API 同步至原有專案，先讀取完整線上檔案、唯一辨識排程器、保留其他程式及 manifest，更新後再回讀驗證。
 - `.github/workflows/deploy-gas.yml`：main 有關變更時檢查及部署；首次需啟用授權。
 
-## 首次授權（只做一次）
+## 首次授權（沿用既有 clasp / gh）
 
-目前 Repository 為 public；建議先改為 private 並限制 main 寫入權限，尤其部署憑證可修改該 Google 帳號能管理的 Apps Script 專案。不要將任何 Token、OAuth JSON 或密鑰提交到 Git。
+Scheduler 保持 public。憑證僅存 GitHub Actions Secrets，不得提交到 Git、貼進聊天或印入日誌。請限制 main 的寫入權限。
 
-1. 打開 [Google Apps Script 使用者設定](https://script.google.com/home/usersettings)，開啟 Google Apps Script API。
-2. 在 [Google Cloud Console](https://console.cloud.google.com/) 建立專用 OAuth 專案並啟用 [Google Apps Script API](https://console.cloud.google.com/apis/library/script.googleapis.com)。設定 Google Auth Platform（個人使用可選 Personal mode，如可用；否則使用符合需求的正式發布狀態）。External Testing 的 refresh token 通常只有七天效期。
-3. 建立 Web application OAuth Client，允許的重新導向 URI 設為 `https://developers.google.com/oauthplayground`。
-4. 打開 [OAuth 2.0 Playground](https://developers.google.com/oauthplayground/)，設定（齒輪）選 Use your own OAuth credentials，填入自己的 Client ID、Client Secret，Access type 選 Offline。授權 scope：`https://www.googleapis.com/auth/script.projects`，以既有 GAS 專案擁有者登入並同意授權，再交換取得 refresh token。不要使用 Playground 預設 client 取得長期部署憑證。
-5. 直接在 [GitHub Actions Secrets](https://github.com/hub-google/Scheduler/settings/secrets/actions) 新增下列 Repository secrets（不要貼到聊天或原始碼）。
+若 Windows 電腦已登入 clasp 與 GitHub CLI，可直接執行以下 PowerShell（請先確認登入帳號為 GAS 所有者以及有 Scheduler 管理權的 GitHub 帳號）：
 
-| Secret | 值 |
-|---|---|
-| GAS_SCRIPT_ID | 既有中央排程器的 Script ID（GAS 專案設定可查） |
-| GAS_CLIENT_ID | OAuth Client ID |
-| GAS_CLIENT_SECRET | OAuth Client Secret |
-| GAS_REFRESH_TOKEN | 以專案擁有者取得的 Refresh Token |
+```powershell
+Get-Content -Raw "$HOME/.clasprc.json" | gh secret set GAS_CLASPRC_JSON -R hub-google/Scheduler
+if ($LASTEXITCODE -ne 0) { throw "設定 Google 授權失敗" }
+'16oe3TdHYRk8X22kDD-k8WdVPSGcmISdHGIjV_iPIgstjpqiDDU8cowwJ' | gh secret set GAS_SCRIPT_ID -R hub-google/Scheduler
+if ($LASTEXITCODE -ne 0) { throw "設定 Script ID 失敗" }
+gh secret list -R hub-google/Scheduler
+gh workflow run deploy-gas.yml -R hub-google/Scheduler --ref main -f apply=false
+```
 
-6. 在 [Actions](https://github.com/hub-google/Scheduler/actions) 選擇「更新 Google Apps Script」，手動 Run workflow，不勾選寫入選項。確認 Google OAuth 成功且能辨識原排程器。若有差異，先確認 GitHub 原始碼是否為正確版本。
-7. 再到 [Actions Variables](https://github.com/hub-google/Scheduler/settings/variables/actions) 建立 Repository variable `GAS_DEPLOY_ENABLED=true`。之後 main 的排程原始碼更新會自動同步；也可以手動執行 workflow 並勾選寫入。
+若尚未登入，先執行 `clasp login`、`gh auth login`，並開啟 [Google Apps Script API](https://script.google.com/home/usersettings)。不需要新建 OAuth Client。使用現有授權前請確認其帳號與 scope 適合本專案。
+
+在 [Actions](https://github.com/hub-google/Scheduler/actions) 確認上述唯讀檢查成功，並檢視是否有程式差異後，再啟用自動部署：
+
+```powershell
+gh variable set GAS_DEPLOY_ENABLED --body true -R hub-google/Scheduler
+gh workflow run deploy-gas.yml -R hub-google/Scheduler --ref main -f apply=true
+```
+
+首次正式同步成功後，只需要更新 main。若 Google 授權過期或撤銷，重新登入 clasp 並更新 Secret 即可。
 
 ## 日常維護
 
