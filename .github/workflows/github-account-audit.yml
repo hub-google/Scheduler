@@ -1,0 +1,19 @@
+name: GitHub account reference audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/github-account-audit.yml'
+      - 'scripts/github_account_audit.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/github_account_audit.py
