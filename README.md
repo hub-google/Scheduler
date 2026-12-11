@@ -24,12 +24,12 @@ Scheduler 保持 public。憑證只存 GitHub Actions Secrets，不得提交到 
 在已登入 clasp 和 gh 的 Windows 電腦執行：
 
 ```powershell
-Get-Content -Raw "$HOME/.clasprc.json" | gh secret set GAS_CLASPRC_JSON -R hub-google/Scheduler
+Get-Content -Raw "$HOME/.clasprc.json" | gh secret set GAS_CLASPRC_JSON -R lab-google/Scheduler
 ```
 
 請確認 clasp 登入帳號可編輯原中央排程器，且 gh 帳號有 Scheduler 的 Secrets 管理權。若尚未登入才需執行 `clasp login`、`gh auth login`，並確認 [Google Apps Script API](https://script.google.com/home/usersettings) 已啟用。
 
-Script ID 已設定在 workflow（為專案識別碼，不是授權密鑰）。不需另外設定 Secret 或啟用變數。設定 Secret 本身不會觸發 workflow；之後 main 的相關程式碼變更會自動同步。也可在 [Actions](https://github.com/hub-google/Scheduler/actions) 手動執行唯讀檢查，確認權限與版本，再勾選寫入進行同步。授權過期或撤銷時更新同一個 Secret 即可。
+Script ID 已設定在 workflow（為專案識別碼，不是授權密鑰）。不需另外設定 Secret 或啟用變數。設定 Secret 本身不會觸發 workflow；之後 main 的相關程式碼變更會自動同步。也可在 [Actions](https://github.com/lab-google/Scheduler/actions) 手動執行唯讀檢查，確認權限與版本，再勾選寫入進行同步。授權過期或撤銷時更新同一個 Secret 即可。
 
 ## 日常維護
 
