@@ -44,3 +44,54 @@ def check(repo):
 with concurrent.futures.ThreadPoolExecutor(max_workers=6) as executor:
     for row in executor.map(check, REPOS):
         print("ACCOUNT_AUDIT " + json.dumps(row, ensure_ascii=False), flush=True)
+
+# Check public web availability and both GitHub Container Registry namespaces.
+import urllib.request
+import urllib.parse
+import urllib.error
+
+def request(url, headers=None):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers or {"User-Agent":"GitHub-Account-Audit"}), timeout=20) as response:
+            return response.status, response.geturl(), response.read(400000)
+    except urllib.error.HTTPError as exc:
+        return exc.code, url, b""
+    except Exception:
+        return 0, url, b""
+
+urls = [
+    "https://monsterport.com/", "https://queue.monsterport.com/",
+    "https://work.monsterport.com/", "https://chat.monsterport.com/",
+    "https://arena.monsterport.com/", "https://discount.monsterport.com/",
+    "https://lab-google.github.io/LINE/booking/",
+    "https://lab-google.github.io/Work/",
+    "https://lab-google.github.io/Chat/",
+    "https://lab-google.github.io/Address/",
+    "https://lab-google.github.io/Address/data/manifest.json",
+    "https://lab-google.github.io/ctee-line-bot/",
+    "https://lab-google.github.io/ctee-line-bot/keywords.html",
+    "https://lab-google.github.io/MonsterArena/",
+    "https://lab-google.github.io/Gift/",
+    "https://lab-google.github.io/Xtank/",
+    "https://lab-google.github.io/audiobook-generator/",
+    "https://lab-google.github.io/OpenData/tender-intelligence-web/",
+]
+def web_check(url):
+    code, final, _ = request(url)
+    return {"url":url,"http":code,"final":final}
+with concurrent.futures.ThreadPoolExecutor(max_workers=6) as executor:
+    for row in executor.map(web_check, urls):
+        print("WEB_CHECK " + json.dumps(row), flush=True)
+
+digest = "sha256:8c6b974d2a62daa17234d0d05729db071c9bbb75ca88dbd18964f6f2cf7e7fb0"
+for owner in ("hub-"+"google","lab-google"):
+    name = owner + "/audiobook-worker"
+    q = urllib.parse.urlencode({"service":"ghcr.io","scope":"repository:"+name+":pull"})
+    code, _, body = request("https://ghcr.io/token?"+q)
+    if code == 200:
+        token = json.loads(body).get("token")
+        code, _, _ = request("https://ghcr.io/v2/"+name+"/manifests/"+digest, {
+            "Authorization":"Bearer "+token,
+            "Accept":"application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json",
+        })
+    print("GHCR_CHECK " + json.dumps({"owner":owner,"http":code}), flush=True)
