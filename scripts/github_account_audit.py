@@ -22,8 +22,23 @@ def check(repo):
             if result.returncode not in (0,1):
                 return {"repo":repo,"error":"git grep failed"}
             paths = [p.decode("utf-8","replace") for p in result.stdout.split(b"\0") if p]
-            # Log paths only, never file contents or credentials.
-            return {"repo":repo,"branch":branch,"sha":sha,"tracked_files":count,"matches":paths}
+            import re
+            findings = []
+            for p in paths:
+                if p == ".github/scripts/migrate-github-pages-account.py":
+                    continue
+                try:
+                    data = (pathlib.Path(tmp) / p).read_text(encoding="utf-8")
+                except (UnicodeError, OSError):
+                    continue
+                # Print only matched identifier contexts (not whole lines or secrets).
+                github = re.compile(r'(?i)(?:hub-google\\.github\\.io|(?:github\\.com|api\\.github\\.com/repos|raw\\.githubusercontent\\.com|codeload\\.github\\.com|github\\.com:|github\\.com%2[fF]|github\\.com/repos)/?hub-google(?=[/:%?#"\'\\s]|$))')
+                tokens = sorted(set(m.group(0) for m in github.finditer(data)))
+                # Identify owner/repo strings separately: they can belong to other providers.
+                slugs = sorted(set(re.findall(r'(?i)hub-google/[A-Za-z0-9_.-]+', data)))
+                # Never print arbitrary surrounding data or values.
+                findings.append({"path":p,"github":len(github.findall(data)),"slugs":slugs[:25],"other":len(re.findall(r'(?i)hub-google',data))-len(github.findall(data))})
+            return {"repo":repo,"branch":branch,"sha":sha,"tracked_files":count,"findings":findings}
         except Exception as exc:
             return {"repo":repo,"error":type(exc).__name__}
 with concurrent.futures.ThreadPoolExecutor(max_workers=6) as executor:
